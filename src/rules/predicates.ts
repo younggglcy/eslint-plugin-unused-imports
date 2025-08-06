@@ -1,4 +1,5 @@
-import { SourceCode, AST, Rule } from "eslint";
+import { AST, Rule, SourceCode } from "eslint";
+import * as ESTree from "estree";
 
 export type Predicate = (
     problem: Rule.ReportDescriptor,
@@ -15,17 +16,22 @@ function makePredicate(
     return (problem, context) => {
         const sourceCode = context.sourceCode || context.getSourceCode();
 
-        const { parent } =
-            (problem as any).node ??
-            // typescript-eslint >= 7.8 sets a range instead of a node
-            sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc((problem as any).loc.start));
+        let parent: ESTree.Node | null = null;
+        try {
+            parent = (problem as any).node ??
+                // typescript-eslint >= 7.8 sets a range instead of a node
+                sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc((problem as any).loc.start));
+        }
+        catch (_e) {
+            // Silently handle cases where node cannot be retrieved from problem location
+        }
         return parent
             ? /^Import(|Default|Namespace)Specifier$/.test(parent.type) == isImport
                 ? Object.assign(problem, addFixer?.(parent, sourceCode))
                 : false
             : isImport
-              ? false
-              : problem;
+                ? false
+                : problem;
     };
 }
 
